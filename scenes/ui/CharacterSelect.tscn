@@ -1,0 +1,335 @@
+[gd_scene format=3 uid="uid://bjblxhuv5k0ja"]
+
+[ext_resource type="Theme" uid="uid://bxplyt18n3ctk" path="res://assets/themes/game_ui_theme.tres" id="1_theme"]
+
+[sub_resource type="GDScript" id="GDScript_character_select"]
+script/source = "extends Control
+
+const TITLE_SCENE_PATH := \"res://scenes/ui/Title.tscn\"
+const PREVIEW_DIALOGUE_ID := \"character_select_preview\"
+const NEXT_SCENE_PATH := \"res://scenes/maps/HomeFront.tscn\"
+const BACKGROUND_TEXTURE_PATH := \"res://assets/images/ui/title_bg.png\"
+const CHARACTER_PORTRAIT_LIBRARY := preload(\"res://scripts/ui/CharacterPortraitLibrary.gd\")
+const TEXTURE_LOAD_HELPER := preload(\"res://scripts/common/TextureLoadHelper.gd\")
+
+@onready var background_texture: TextureRect = $BackgroundTexture
+@onready var status_label: Label = %StatusLabel
+@onready var riku_portrait: TextureRect = %RikuPortrait
+@onready var mina_portrait: TextureRect = %MinaPortrait
+@onready var riku_button: Button = %RikuButton
+@onready var mina_button: Button = %MinaButton
+@onready var next_scene_button: Button = %NextSceneButton
+@onready var back_button: Button = %BackButton
+
+func _ready() -> void:
+	_play_bgm()
+	_apply_background_texture()
+	_setup_portraits()
+	_set_select_buttons_disabled(false)
+	next_scene_button.visible = false
+	next_scene_button.disabled = true
+	if DialogueManager.has_method(\"reset_dialogue_state\"):
+		DialogueManager.reset_dialogue_state()
+	status_label.text = \"主人公を選んでください。\"
+	riku_button.grab_focus()
+
+func _play_bgm() -> void:
+\tvar bgm_manager := get_node_or_null(\"/root/BgmManager\")
+\tif bgm_manager != null:
+\t\tbgm_manager.call(\"play_for_scene\", scene_file_path)
+
+func _setup_portraits() -> void:
+	_apply_portrait(riku_portrait, \"リク\")
+	_apply_portrait(mina_portrait, \"ミナ\")
+
+func _apply_background_texture() -> void:
+	if background_texture == null:
+		return
+	background_texture.texture = TEXTURE_LOAD_HELPER.load_texture_from_res(BACKGROUND_TEXTURE_PATH)
+
+func _apply_portrait(portrait_rect: TextureRect, speaker_name: String) -> void:
+	if portrait_rect == null:
+		return
+	CHARACTER_PORTRAIT_LIBRARY.style_portrait_rect(portrait_rect)
+	var portrait := CHARACTER_PORTRAIT_LIBRARY.get_portrait_texture(speaker_name)
+	portrait_rect.texture = portrait
+	portrait_rect.visible = portrait != null
+
+func _on_riku_button_pressed() -> void:
+	_start_selection(GameState.PLAYER_RIKU)
+
+func _on_mina_button_pressed() -> void:
+	_start_selection(GameState.PLAYER_MINA)
+
+func _start_selection(selected_player_type: String) -> void:
+	if DialogueManager.has_method(\"reset_dialogue_state\"):
+		DialogueManager.reset_dialogue_state()
+
+	GameState.reset_for_new_game(selected_player_type)
+	status_label.text = \"%s を選択しました。会話プレビューを表示します。\" % GameState.get_player_display_name()
+	_set_select_buttons_disabled(true)
+	back_button.disabled = true
+	next_scene_button.disabled = true
+
+	var started: bool = DialogueManager.start_dialogue(PREVIEW_DIALOGUE_ID, Callable(self, \"_on_preview_finished\"))
+	if not started and DialogueManager.has_method(\"reset_dialogue_state\"):
+		DialogueManager.reset_dialogue_state()
+		started = DialogueManager.start_dialogue(PREVIEW_DIALOGUE_ID, Callable(self, \"_on_preview_finished\"))
+	if not started:
+		status_label.text = \"%s を選択しました。会話の初期化に失敗したため、そのまま開始します。\" % GameState.get_player_display_name()
+		_finish_selection_preview()
+
+	print(\"[CharacterSelect] player_type=%s started=%s\" % [GameState.player_type, started])
+
+func _on_preview_finished() -> void:
+	_finish_selection_preview()
+
+func _finish_selection_preview() -> void:
+	_set_select_buttons_disabled(false)
+	back_button.disabled = false
+	next_scene_button.disabled = true
+	status_label.text = \"%s を選択しました。家の前へ進みます。\" % GameState.get_player_display_name()
+	call_deferred(\"_open_next_scene\")
+
+func _on_next_scene_button_pressed() -> void:
+	_open_next_scene()
+
+func _open_next_scene() -> void:
+	if DialogueManager.has_method(\"reset_dialogue_state\"):
+		DialogueManager.reset_dialogue_state()
+	if not ResourceLoader.exists(NEXT_SCENE_PATH):
+		status_label.text = \"遷移先 %s が見つかりません。\" % NEXT_SCENE_PATH
+		print(\"[CharacterSelect] Missing next scene: %s\" % NEXT_SCENE_PATH)
+		return
+
+	var error: Error = get_tree().change_scene_to_file(NEXT_SCENE_PATH)
+	if error != OK:
+		push_warning(\"[CharacterSelect] Failed to open next scene: %s\" % NEXT_SCENE_PATH)
+
+func _on_back_button_pressed() -> void:
+	if DialogueManager.is_dialogue_running():
+		return
+
+	var error: Error = get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+	if error != OK:
+		push_warning(\"[CharacterSelect] Failed to open Title.tscn\")
+
+func _set_select_buttons_disabled(disabled: bool) -> void:
+	riku_button.disabled = disabled
+	mina_button.disabled = disabled
+"
+
+[node name="CharacterSelect" type="Control" unique_id=619686334]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = SubResource("GDScript_character_select")
+
+[node name="BackgroundTexture" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Background" type="ColorRect" parent="." unique_id=308280941]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0705882, 0.0745098, 0.113725, 0.76)
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=1925685092]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -560.0
+offset_top = -332.0
+offset_right = 560.0
+offset_bottom = 332.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="Panel" unique_id=931081892]
+layout_mode = 2
+theme_override_constants/margin_left = 38
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 38
+theme_override_constants/margin_bottom = 36
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MarginContainer" unique_id=1577770636]
+layout_mode = 2
+theme_override_constants/separation = 26
+
+[node name="TitleLabel" type="Label" parent="Panel/MarginContainer/VBox" unique_id=997138155]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "主人公選択"
+horizontal_alignment = 1
+
+[node name="DescriptionLabel" type="Label" parent="Panel/MarginContainer/VBox" unique_id=2122093464]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.894118, 0.839216, 0.8)
+theme_override_font_sizes/font_size = 20
+text = "選んだ主人公に応じて、会話中の名前と幼馴染が切り替わります。"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ChoicePanel" type="PanelContainer" parent="Panel/MarginContainer/VBox" unique_id=2004867797]
+layout_mode = 2
+
+[node name="ChoiceMargin" type="MarginContainer" parent="Panel/MarginContainer/VBox/ChoicePanel" unique_id=2052744985]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="ChoiceVBox" type="VBoxContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin" unique_id=1210304654]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="ChoiceLabel" type="Label" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox" unique_id=1620140219]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.878431, 0.752941, 0.92)
+theme_override_font_sizes/font_size = 20
+text = "主人公を選んでください"
+horizontal_alignment = 1
+
+[node name="ChoiceRow" type="HBoxContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="RikuCard" type="PanelContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RikuMargin" type="MarginContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="RikuVBox" type="VBoxContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RikuPortrait" type="TextureRect" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin/RikuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 260)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RikuNameLabel" type="Label" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin/RikuVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.956863, 0.921569, 0.835294, 0.96)
+text = "リク"
+horizontal_alignment = 1
+
+[node name="RikuProfileLabel" type="Label" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin/RikuVBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.917647, 0.894118, 0.839216, 0.82)
+text = "穏やかで少しマイペースな少年。\n祭りの夜も落ち着いて動くが、幼馴染のユナにはよく急かされる。"
+autowrap_mode = 3
+
+[node name="RikuButton" type="Button" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin/RikuVBox" unique_id=996134063]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+text = "リクを選ぶ"
+
+[node name="MinaCard" type="PanelContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MinaMargin" type="MarginContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="MinaVBox" type="VBoxContainer" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MinaPortrait" type="TextureRect" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin/MinaVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 260)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MinaNameLabel" type="Label" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin/MinaVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.956863, 0.921569, 0.835294, 0.96)
+text = "ミナ"
+horizontal_alignment = 1
+
+[node name="MinaProfileLabel" type="Label" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin/MinaVBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.917647, 0.894118, 0.839216, 0.82)
+text = "明るく元気いっぱいの少女。\n祭りの日を心から楽しみにしていて、思い立ったらすぐ行動する。"
+autowrap_mode = 3
+
+[node name="MinaButton" type="Button" parent="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin/MinaVBox" unique_id=417280459]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+text = "ミナを選ぶ"
+
+[node name="StatusLabel" type="Label" parent="Panel/MarginContainer/VBox" unique_id=724208296]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "状態表示"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="FooterRow" type="HBoxContainer" parent="Panel/MarginContainer/VBox" unique_id=1166035843]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="BackButton" type="Button" parent="Panel/MarginContainer/VBox/FooterRow" unique_id=30100897]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "タイトルへ戻る"
+
+[node name="NextSceneButton" type="Button" parent="Panel/MarginContainer/VBox/FooterRow" unique_id=555955873]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "家の前へ進む"
+
+[connection signal="pressed" from="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/RikuCard/RikuMargin/RikuVBox/RikuButton" to="." method="_on_riku_button_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBox/ChoicePanel/ChoiceMargin/ChoiceVBox/ChoiceRow/MinaCard/MinaMargin/MinaVBox/MinaButton" to="." method="_on_mina_button_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBox/FooterRow/BackButton" to="." method="_on_back_button_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBox/FooterRow/NextSceneButton" to="." method="_on_next_scene_button_pressed"]

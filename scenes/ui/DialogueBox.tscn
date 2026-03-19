@@ -1,0 +1,122 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Theme" path="res://assets/themes/game_ui_theme.tres" id="1_theme"]
+
+[sub_resource type="GDScript" id="GDScript_dialogue_box"]
+script/source = "extends Control\n\nsignal advance_requested\n\nconst INPUT_COOLDOWN_MS := 180\nconst CHARACTER_PORTRAIT_LIBRARY := preload(\"res://scripts/ui/CharacterPortraitLibrary.gd\")\nconst ACTIVE_PORTRAIT_MODULATE := Color(1, 1, 1, 0.97)\nconst INACTIVE_PORTRAIT_MODULATE := Color(0.62, 0.62, 0.7, 0.54)\n\n@onready var left_portrait: TextureRect = %LeftPortrait\n@onready var right_portrait: TextureRect = %RightPortrait\n@onready var speaker_label: Label = %SpeakerLabel\n@onready var body_label: Label = %BodyLabel\n@onready var next_button: Button = %NextButton\n\nvar _last_input_msec: int = 0\nvar _left_speaker_name: String = \"\"\nvar _right_speaker_name: String = \"\"\n\nfunc _ready() -> void:\n\thide()\n\t_clear_portraits()\n\nfunc open_box() -> void:\n\tshow()\n\tnext_button.grab_focus()\n\nfunc close_box() -> void:\n\t_clear_portraits()\n\thide()\n\nfunc set_line(line_data: Dictionary) -> void:\n\tvar speaker_name: String = \"\"\n\tvar body_text: String = \"\"\n\tif line_data.has(\"speaker_name\"):\n\t\tspeaker_name = str(line_data[\"speaker_name\"])\n\tif line_data.has(\"text\"):\n\t\tbody_text = str(line_data[\"text\"])\n\n\tspeaker_label.visible = not speaker_name.is_empty()\n\tspeaker_label.text = speaker_name\n\tbody_label.text = body_text\n\t_update_portraits(speaker_name)\n\topen_box()\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif not visible:\n\t\treturn\n\tif event is InputEventKey and event.echo:\n\t\treturn\n\tif event.is_action_pressed(\"ui_accept\"):\n\t\tget_viewport().set_input_as_handled()\n\t\t_emit_advance_requested()\n\t\treturn\n\tif event is InputEventMouseButton:\n\t\tvar mouse_event := event as InputEventMouseButton\n\t\tif mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:\n\t\t\tget_viewport().set_input_as_handled()\n\t\t\t_emit_advance_requested()\n\nfunc _on_next_button_pressed() -> void:\n\t_emit_advance_requested()\n\nfunc _emit_advance_requested() -> void:\n\tif not visible:\n\t\treturn\n\tvar now := Time.get_ticks_msec()\n\tif now - _last_input_msec < INPUT_COOLDOWN_MS:\n\t\treturn\n\t_last_input_msec = now\n\tadvance_requested.emit()\n\nfunc _update_portraits(speaker_name: String) -> void:\n\tCHARACTER_PORTRAIT_LIBRARY.style_portrait_rect(left_portrait)\n\tCHARACTER_PORTRAIT_LIBRARY.style_portrait_rect(right_portrait)\n\n\tvar portrait_side := CHARACTER_PORTRAIT_LIBRARY.get_portrait_side(speaker_name)\n\tvar portrait := CHARACTER_PORTRAIT_LIBRARY.get_portrait_texture(speaker_name)\n\n\tif portrait != null:\n\t\tif portrait_side == CHARACTER_PORTRAIT_LIBRARY.PORTRAIT_SIDE_LEFT:\n\t\t\t_left_speaker_name = speaker_name\n\t\t\tleft_portrait.texture = portrait\n\t\t\tleft_portrait.visible = true\n\t\telif portrait_side == CHARACTER_PORTRAIT_LIBRARY.PORTRAIT_SIDE_RIGHT:\n\t\t\t_right_speaker_name = speaker_name\n\t\t\tright_portrait.texture = portrait\n\t\t\tright_portrait.visible = true\n\n\tif portrait_side == CHARACTER_PORTRAIT_LIBRARY.PORTRAIT_SIDE_LEFT:\n\t\t_set_portrait_active_state(left_portrait, true)\n\t\t_set_portrait_active_state(right_portrait, right_portrait.visible and false)\n\telif portrait_side == CHARACTER_PORTRAIT_LIBRARY.PORTRAIT_SIDE_RIGHT:\n\t\t_set_portrait_active_state(left_portrait, left_portrait.visible and false)\n\t\t_set_portrait_active_state(right_portrait, true)\n\telse:\n\t\t_set_portrait_active_state(left_portrait, false)\n\t\t_set_portrait_active_state(right_portrait, false)\n\n\tif not left_portrait.visible:\n\t\tleft_portrait.texture = null\n\tif not right_portrait.visible:\n\t\tright_portrait.texture = null\n\nfunc _set_portrait_active_state(portrait_rect: TextureRect, is_active: bool) -> void:\n\tif portrait_rect == null:\n\t\treturn\n\tif not portrait_rect.visible or portrait_rect.texture == null:\n\t\tportrait_rect.visible = false\n\t\tportrait_rect.modulate = INACTIVE_PORTRAIT_MODULATE\n\t\treturn\n\tportrait_rect.modulate = ACTIVE_PORTRAIT_MODULATE if is_active else INACTIVE_PORTRAIT_MODULATE\n\nfunc _clear_portraits() -> void:\n\t_left_speaker_name = \"\"\n\t_right_speaker_name = \"\"\n\tleft_portrait.texture = null\n\tright_portrait.texture = null\n\tleft_portrait.visible = false\n\tright_portrait.visible = false\n\tleft_portrait.modulate = INACTIVE_PORTRAIT_MODULATE\n\tright_portrait.modulate = INACTIVE_PORTRAIT_MODULATE\n"
+
+[node name="DialogueBox" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = SubResource("GDScript_dialogue_box")
+theme = ExtResource("1_theme")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.16)
+
+[node name="LeftPortrait" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 0
+anchor_top = 0.08
+anchor_right = 0.34
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = -24.0
+offset_bottom = -116.0
+mouse_filter = 2
+modulate = Color(0.62, 0.62, 0.7, 0.54)
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightPortrait" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 0
+anchor_left = 0.66
+anchor_top = 0.08
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = -116.0
+mouse_filter = 2
+modulate = Color(0.62, 0.62, 0.7, 0.54)
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 56.0
+offset_top = -320.0
+offset_right = -56.0
+offset_bottom = -36.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 30
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="SpeakerLabel" type="Label" parent="Panel/MarginContainer/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.929412, 0.87451, 0.72549, 0.95)
+text = "話者"
+
+[node name="BodyLabel" type="Label" parent="Panel/MarginContainer/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 148)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+autowrap_mode = 3
+text = "ここに会話文が表示されます。"
+
+[node name="BottomRow" type="HBoxContainer" parent="Panel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HintLabel" type="Label" parent="Panel/MarginContainer/VBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.901961, 0.882353, 0.843137, 0.62)
+text = "Enter / 左クリック / 次へ で進む"
+
+[node name="NextButton" type="Button" parent="Panel/MarginContainer/VBox/BottomRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(176, 58)
+text = "次へ"
+
+[connection signal="pressed" from="Panel/MarginContainer/VBox/BottomRow/NextButton" to="." method="_on_next_button_pressed"]

@@ -1,0 +1,138 @@
+[gd_scene format=3 uid="uid://bk7xtxvqsx0qk"]
+
+[ext_resource type="Theme" uid="uid://bxplyt18n3ctk" path="res://assets/themes/game_ui_theme.tres" id="1_theme"]
+
+[sub_resource type="GDScript" id="GDScript_credits"]
+script/source = "extends Control
+
+const TITLE_SCENE_PATH := \"res://scenes/ui/Title.tscn\"
+const BACKGROUND_TEXTURE_PATH := \"res://assets/images/ui/title_bg.png\"
+const TEXTURE_LOAD_HELPER := preload(\"res://scripts/common/TextureLoadHelper.gd\")
+
+@onready var background_texture: TextureRect = $BackgroundTexture
+@onready var back_button: Button = %BackButton
+
+func _ready() -> void:
+\t_play_bgm()
+\t_apply_textures()
+\tresized.connect(_layout_background_texture)
+\t_layout_background_texture()
+\tback_button.grab_focus()
+
+func _play_bgm() -> void:
+\tvar bgm_manager := get_node_or_null(\"/root/BgmManager\")
+\tif bgm_manager != null:
+\t\tbgm_manager.call(\"play_for_scene\", scene_file_path)
+
+func _apply_textures() -> void:
+\tbackground_texture.texture = TEXTURE_LOAD_HELPER.load_texture_from_res(BACKGROUND_TEXTURE_PATH)
+
+func _layout_background_texture() -> void:
+\tif background_texture == null or background_texture.texture == null:
+\t\treturn
+
+\tvar viewport_size: Vector2 = get_viewport_rect().size
+\tvar texture_size: Vector2 = background_texture.texture.get_size()
+\tif texture_size.x <= 0.0 or texture_size.y <= 0.0:
+\t\treturn
+
+\tvar scale_x: float = viewport_size.x / texture_size.x
+\tvar scale_y: float = viewport_size.y / texture_size.y
+\tvar background_scale: float = max(scale_x, scale_y)
+\tvar display_size: Vector2 = texture_size * background_scale
+
+\tbackground_texture.position = Vector2((viewport_size.x - display_size.x) * 0.5, 0.0)
+\tbackground_texture.size = display_size
+
+func _on_back_button_pressed() -> void:
+\tvar error: Error = get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+\tif error != OK:
+\t\tpush_warning(\"[Credits] Failed to open Title.tscn\")
+"
+
+[node name="Credits" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = SubResource("GDScript_credits")
+
+[node name="BackgroundTexture" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0509804, 0.0588235, 0.0941176, 0.72)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -520.0
+offset_top = -340.0
+offset_right = 520.0
+offset_bottom = 340.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 34
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="TitleLabel" type="Label" parent="Panel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.972549, 0.941176, 0.854902, 0.98)
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+text = "〜月あかりの収穫祭〜"
+
+[node name="CreditsText" type="RichTextLabel" parent="Panel/MarginContainer/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = false
+scroll_active = false
+fit_content = true
+selection_enabled = true
+theme_override_font_sizes/normal_font_size = 24
+text = "原案・シナリオ：gatuwo\nキャラクターデザイン：gatuwo + ChatGPT\nグラフィックス：gatuwo + ChatGPT\nプログラミング：gatuwo + Codex\nゲームエンジン：GoDot4.6\n\nBGM\nフリーBGM DOVA-SYNDROME\nhttps://dova-s.jp/\nフリーBGM素材「おやすみの時間」by 蒲鉾さちこ様\nフリーBGM素材「ハミング」by shimtone様\nフリーBGM素材「Cheerful Steps」by shimtone様\nフリーBGM素材「精霊の棲まう森」by Sho様"
+
+[node name="CopyrightLabel" type="Label" parent="Panel/MarginContainer/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.894118, 0.839216, 0.74)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+text = "2026(C)Gatuwo Games."
+
+[node name="ButtonRow" type="HBoxContainer" parent="Panel/MarginContainer/VBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="BackButton" type="Button" parent="Panel/MarginContainer/VBox/ButtonRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "もどる"
+
+[connection signal="pressed" from="Panel/MarginContainer/VBox/ButtonRow/BackButton" to="." method="_on_back_button_pressed"]

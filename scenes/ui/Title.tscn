@@ -1,0 +1,179 @@
+[gd_scene format=3 uid="uid://cmpojihm2igtq"]
+
+[ext_resource type="Theme" uid="uid://bxplyt18n3ctk" path="res://assets/themes/game_ui_theme.tres" id="1_theme"]
+
+[sub_resource type="GDScript" id="GDScript_title"]
+script/source = "extends Control
+
+const CHARACTER_SELECT_SCENE_PATH := \"res://scenes/ui/CharacterSelect.tscn\"
+const CREDITS_SCENE_PATH := \"res://scenes/ui/Credits.tscn\"
+const PORTRAIT_DEBUG_SCENE_PATH := \"res://scenes/ui/PortraitRegionEditor.tscn\"
+const BACKGROUND_TEXTURE_PATH := \"res://assets/images/ui/title_bg.png\"
+const TEXTURE_LOAD_HELPER := preload(\"res://scripts/common/TextureLoadHelper.gd\")
+
+@onready var background_texture: TextureRect = $BackgroundTexture
+@onready var notice_label: Label = %NoticeLabel
+@onready var start_button: Button = %StartButton
+
+func _ready() -> void:
+	_play_bgm()
+	_apply_textures()
+	_refresh_notice()
+	resized.connect(_layout_background_texture)
+	_layout_background_texture()
+	start_button.grab_focus()
+
+func _play_bgm() -> void:
+	var bgm_manager := get_node_or_null(\"/root/BgmManager\")
+	if bgm_manager != null:
+		bgm_manager.call(\"play_for_scene\", scene_file_path)
+
+func _apply_textures() -> void:
+	background_texture.texture = TEXTURE_LOAD_HELPER.load_texture_from_res(BACKGROUND_TEXTURE_PATH)
+
+func _layout_background_texture() -> void:
+	if background_texture == null or background_texture.texture == null:
+		return
+
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var texture_size: Vector2 = background_texture.texture.get_size()
+	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
+		return
+
+	var scale_x: float = viewport_size.x / texture_size.x
+	var scale_y: float = viewport_size.y / texture_size.y
+	var background_scale: float = max(scale_x, scale_y)
+	var display_size: Vector2 = texture_size * background_scale
+
+	background_texture.position = Vector2((viewport_size.x - display_size.x) * 0.5, 0.0)
+	background_texture.size = display_size
+
+func _refresh_notice() -> void:
+	#notice_label.text = \"10分で遊べる、ほのぼのファンタジー村ADV。まずは主人公を選びます。\"
+	notice_label.text = \"\"
+
+func _on_start_button_pressed() -> void:
+	var error: Error = get_tree().change_scene_to_file(CHARACTER_SELECT_SCENE_PATH)
+	if error != OK:
+		push_warning(\"[Title] Failed to open CharacterSelect.tscn\")
+
+func _on_credits_button_pressed() -> void:
+	var error: Error = get_tree().change_scene_to_file(CREDITS_SCENE_PATH)
+	if error != OK:
+		push_warning(\"[Title] Failed to open Credits.tscn\")
+
+func _on_portrait_debug_button_pressed() -> void:
+	var error: Error = get_tree().change_scene_to_file(PORTRAIT_DEBUG_SCENE_PATH)
+	if error != OK:
+		push_warning(\"[Title] Failed to open PortraitRegionEditor.tscn\")
+
+func _on_quit_button_pressed() -> void:
+	get_tree().quit()
+"
+
+[node name="Title" type="Control" unique_id=1102621848]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = SubResource("GDScript_title")
+
+[node name="BackgroundTexture" type="TextureRect" parent="." unique_id=448088281]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Background" type="ColorRect" parent="." unique_id=376291782]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0784314, 0.105882, 0.180392, 0.3)
+
+[node name="BottomPanel" type="PanelContainer" parent="." unique_id=1369714541]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 56.0
+offset_top = -300.0
+offset_right = -56.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="BottomPanel" unique_id=769585292]
+layout_mode = 2
+theme_override_constants/margin_left = 42
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 42
+theme_override_constants/margin_bottom = 32
+
+[node name="CenterBox" type="VBoxContainer" parent="BottomPanel/MarginContainer" unique_id=1626979363]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="BottomPanel/MarginContainer/CenterBox" unique_id=134784556]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.972549, 0.941176, 0.854902, 0.98)
+theme_override_font_sizes/font_size = 48
+text = "月あかりの収穫祭"
+horizontal_alignment = 1
+
+[node name="SubLabel" type="Label" parent="BottomPanel/MarginContainer/CenterBox" unique_id=1534679630]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.909804, 0.839216, 0.76)
+theme_override_font_sizes/font_size = 22
+text = "Moonlit Harvest Festival"
+horizontal_alignment = 1
+
+[node name="NoticeLabel" type="Label" parent="BottomPanel/MarginContainer/CenterBox" unique_id=48163493]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "説明"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ButtonRow" type="HBoxContainer" parent="BottomPanel/MarginContainer/CenterBox" unique_id=401608289]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="StartButton" type="Button" parent="BottomPanel/MarginContainer/CenterBox/ButtonRow" unique_id=1320134046]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "はじめる"
+
+[node name="QuitButton" type="Button" parent="BottomPanel/MarginContainer/CenterBox/ButtonRow" unique_id=2100670417]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "おわる"
+
+[node name="CreditsButton" type="Button" parent="BottomPanel/MarginContainer/CenterBox/ButtonRow"]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "クレジット"
+
+[node name="PortraitDebugButton" type="Button" parent="BottomPanel/MarginContainer/CenterBox/ButtonRow" unique_id=166012517]
+visible = false
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "立ち絵調整"
+
+[connection signal="pressed" from="BottomPanel/MarginContainer/CenterBox/ButtonRow/StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="BottomPanel/MarginContainer/CenterBox/ButtonRow/QuitButton" to="." method="_on_quit_button_pressed"]
+[connection signal="pressed" from="BottomPanel/MarginContainer/CenterBox/ButtonRow/CreditsButton" to="." method="_on_credits_button_pressed"]
+[connection signal="pressed" from="BottomPanel/MarginContainer/CenterBox/ButtonRow/PortraitDebugButton" to="." method="_on_portrait_debug_button_pressed"]
